@@ -160,6 +160,34 @@
       color: #00ffff;
       box-shadow: 0 0 15px rgba(0,255,255,0.3);
     }
+    
+    #joystick-zone {
+      position: absolute;
+      bottom: 24px;
+      left: 24px;
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      background: rgba(0, 212, 170, 0.12);
+      border: 2px solid rgba(0, 212, 170, 0.3);
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    #joystick-knob {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(0, 212, 170, 0.4);
+      border: 2px solid rgba(0, 212, 170, 0.7);
+      pointer-events: none;
+      position: absolute;
+      transform: translate(0, 0);
+      transition: none;
+    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/tone@15.1.22/dist/Tone.js"></script>
   <script type="importmap">
@@ -173,12 +201,15 @@
       <div id="breath-bar"><div id="breath-fill"></div></div>
     </div>
     <div id="instruction">CLICK TO EMIT PULSE</div>
+    <div id="joystick-zone">
+      <div id="joystick-knob"></div>
+    </div>
   </div>
   
   <div id="overlay">
     <h1>ECHO CAVE</h1>
     <p>Navigate the darkness using sound</p>
-    <p class="instructions">WASD or ARROW KEYS to move • Click to emit pulse • Find the exit before breath runs out</p>
+    <p class="instructions">Joystick to move (bottom-left) • Tap to emit pulse • Find the exit before breath runs out</p>
     <div class="hint">[ CLICK TO BEGIN ]</div>
   </div>
   
@@ -433,6 +464,62 @@
     const keys = {};
     const playerSpeed = 4;
     
+    // Joystick state
+    const joystick = { dx: 0, dy: 0, active: false, pointerId: null };
+    const joystickZone = document.getElementById('joystick-zone');
+    const joystickKnob = document.getElementById('joystick-knob');
+    let joystickCenter = { x: 0, y: 0 };
+    const joystickRadius = 40;
+    
+    joystickZone.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      joystick.active = true;
+      joystick.pointerId = e.pointerId;
+      const rect = joystickZone.getBoundingClientRect();
+      joystickCenter = {
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2
+      };
+    });
+    
+    document.addEventListener('pointermove', (e) => {
+      if (!joystick.active || e.pointerId !== joystick.pointerId) return;
+      
+      const dx = e.clientX - joystickCenter.x;
+      const dy = e.clientY - joystickCenter.y;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      
+      // Clamp to radius
+      const clampedDistance = Math.min(distance, joystickRadius);
+      const angle = Math.atan2(dy, dx);
+      
+      const clampedX = Math.cos(angle) * clampedDistance;
+      const clampedY = Math.sin(angle) * clampedDistance;
+      
+      // Move knob
+      joystickKnob.style.transform = `translate(${clampedX}px, ${clampedY}px)`;
+      
+      // Normalize to -1 to 1
+      joystick.dx = clampedDistance > 5 ? clampedX / joystickRadius : 0;
+      joystick.dy = clampedDistance > 5 ? clampedY / joystickRadius : 0;
+    });
+    
+    const resetJoystick = () => {
+      joystick.active = false;
+      joystick.pointerId = null;
+      joystick.dx = 0;
+      joystick.dy = 0;
+      joystickKnob.style.transform = 'translate(0, 0)';
+    };
+    
+    document.addEventListener('pointerup', (e) => {
+      if (e.pointerId === joystick.pointerId) resetJoystick();
+    });
+    
+    document.addEventListener('pointercancel', (e) => {
+      if (e.pointerId === joystick.pointerId) resetJoystick();
+    });
+    
     document.addEventListener('keydown', (e) => { keys[e.code] = true; });
     document.addEventListener('keyup', (e) => { keys[e.code] = false; });
     
@@ -473,7 +560,8 @@
       updateBreathUI();
       
       // Player movement
-      let dx = 0, dz = 0;
+      let dx = joystick.dx;
+      let dz = joystick.dy;
       if (keys['ArrowUp'] || keys['KeyW']) dz = -1;
       if (keys['ArrowDown'] || keys['KeyS']) dz = 1;
       if (keys['ArrowLeft'] || keys['KeyA']) dx = -1;
