@@ -94,7 +94,14 @@
     #overlay p {
       color: rgba(255,255,255,0.6);
       font-size: 16px;
-      margin-bottom: 40px;
+      margin-bottom: 15px;
+    }
+    
+    #overlay .instructions {
+      color: rgba(255,255,255,0.5);
+      font-size: 13px;
+      margin-bottom: 30px;
+      line-height: 1.8;
     }
     
     #overlay .hint {
@@ -171,6 +178,7 @@
   <div id="overlay">
     <h1>ECHO CAVE</h1>
     <p>Navigate the darkness using sound</p>
+    <p class="instructions">WASD or ARROW KEYS to move • Click to emit pulse • Find the exit before breath runs out</p>
     <div class="hint">[ CLICK TO BEGIN ]</div>
   </div>
   
@@ -190,7 +198,9 @@
     let gameOver = false;
     let breath = 100;
     const maxBreath = 100;
-    const breathCost = 8;
+    const breathCost = 4;
+    const breathRegen = 5;
+    const breathDrain = 2;
     
     // Three.js setup
     const scene = new THREE.Scene();
@@ -457,6 +467,11 @@
     function update(delta) {
       if (!gameStarted || gameOver) return;
       
+      // Passive breath drain and regeneration
+      breath += (breathRegen - breathDrain) * delta;
+      breath = Math.max(0, Math.min(maxBreath, breath));
+      updateBreathUI();
+      
       // Player movement
       let dx = 0, dz = 0;
       if (keys['ArrowUp'] || keys['KeyW']) dz = -1;
@@ -501,7 +516,7 @@
       // Check predator collision
       predators.forEach(pred => {
         const dist = player.position.distanceTo(pred.position);
-        if (dist < 0.9) {
+        if (dist < 0.5) {
           endGame(false);
         }
       });
@@ -520,15 +535,15 @@
         // Fade walls and predators
         walls.forEach(wall => {
           if (wall.mesh.material.opacity > 0) {
-            wall.mesh.material.opacity = Math.max(0, wall.mesh.material.opacity - delta * 0.5);
+            wall.mesh.material.opacity = Math.max(0, wall.mesh.material.opacity - delta * 0.2);
           }
         });
         
         predators.forEach(pred => {
           if (pred.body.material.opacity > pred.baseOpacity) {
-            pred.body.material.opacity = Math.max(pred.baseOpacity, pred.body.material.opacity - delta * 0.5);
-            pred.leftEye.material.opacity = Math.max(0, pred.leftEye.material.opacity - delta * 0.5);
-            pred.rightEye.material.opacity = Math.max(0, pred.rightEye.material.opacity - delta * 0.5);
+            pred.body.material.opacity = Math.max(pred.baseOpacity, pred.body.material.opacity - delta * 0.2);
+            pred.leftEye.material.opacity = Math.max(0, pred.leftEye.material.opacity - delta * 0.2);
+            pred.rightEye.material.opacity = Math.max(0, pred.rightEye.material.opacity - delta * 0.2);
           }
         });
         
