@@ -327,11 +327,21 @@
     let pulseSynth;
     
     async function initAudio() {
-      pulseSynth = new Tone.Synth({
-        oscillator: { type: 'sine' },
-        envelope: { attack: 0.01, decay: 0.3, sustain: 0, release: 0.5 }
-      }).toDestination();
-      pulseSynth.volume.value = -10;
+      if (typeof Tone === 'undefined') {
+        console.warn('Tone.js unavailable — audio disabled');
+        return;
+      }
+      try {
+        await Tone.start();
+        pulseSynth = new Tone.Synth({
+          oscillator: { type: 'sine' },
+          envelope: { attack: 0.01, decay: 0.3, sustain: 0, release: 0.5 }
+        }).toDestination();
+        pulseSynth.volume.value = -10;
+      } catch(e) {
+        console.warn('Audio init failed:', e);
+        pulseSynth = null;
+      }
     }
     
     function playPulseSound() {
